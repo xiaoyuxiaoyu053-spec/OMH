@@ -6,7 +6,7 @@ use rustudio_core::{doc::Document, log::LogLine};
 use rustudio_engine::{runtime::RunMode, theme};
 
 use crate::{
-    game::{build_baseplate, build_demo_parts, Game, GameHost},
+    game::{build_demo_parts, Game, GameHost},
     offscreen,
     run_harness::{HarnessAction, HarnessInput, RunHarness, EXIT_CODE},
 };
@@ -70,9 +70,7 @@ impl PlayerApp {
                 Err(e) => game.error(format!("Could not open {}: {e}", path.display())),
             }
         } else if baseplate {
-            build_baseplate(&mut game.doc);
-            // Keep Camera::default(): frame_all would fit a single large
-            // floor by its centre and put the camera too close to the spawn.
+            // Document::new_place() already has Baseplate, SpawnLocation and Lighting.
         } else if demo {
             build_demo_parts(&mut game.doc);
             game.frame_all();
