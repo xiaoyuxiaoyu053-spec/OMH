@@ -59,7 +59,7 @@ impl PlatformClient {
         let filename = path.file_name().and_then(|x|x.to_str()).unwrap_or("place.rbxl");
         let encoded = percent_encode(filename.as_bytes());
         let url = format!("/api/games/{id}/file?filename={encoded}");
-        let mut req = self.agent.put(format!("{}{url}", self.base)).header("Authorization", &format!("Bearer {}", self.token.as_deref().ok_or("Not logged in")?)).header("Content-Type", "application/octet-stream");
+        let req = self.agent.put(format!("{}{url}", self.base)).header("Authorization", &format!("Bearer {}", self.token.as_deref().ok_or("Not logged in")?)).header("Content-Type", "application/octet-stream");
         let mut response = req.send(bytes).map_err(|e|format!("Upload failed: {e}"))?;
         let data = response.body_mut().read_to_vec().map_err(|e|e.to_string())?;
         decode_json(response.status().as_u16(), &data)
@@ -80,9 +80,30 @@ impl PlatformClient {
     fn auth_header(&self) -> Result<Option<&str>, String> { self.token.as_deref().map(Some).ok_or_else(||"Not logged in".into()) }
     fn json<T: for<'de> Deserialize<'de>>(&self, method: &str, path: &str, token: Option<&str>, body: Option<Vec<u8>>) -> Result<T, String> {
         let url = format!("{}{}",self.base,path);
-        let mut req = match method { "POST"=>self.agent.post(&url), "GET"=>self.agent.get(&url), _=>return Err("Unsupported HTTP method".into()) };
-        if let Some(t)=token { req=req.header("Authorization", &format!("Bearer {t}")); }
-        let mut response = if let Some(b)=body { req.header("Content-Type","application/json").send(b) } else { req.call() }.map_err(|e|e.to_string())?;
+        // ureq 3 uses different RequestBuilder body states for POST and GET.
+        // Keep each builder inside its own match arm so their types do not need
+        // to unify. POST requests in this client always carry a JSON body.
+        let mut response = match (method, body) {
+            ("POST", Some(b)) => {
+                let mut req = self.agent.post(&url);
+                if let Some(t) = token {
+                    req = req.header("Authorization", &format!("Bearer {t}"));
+                }
+                req.header("Content-Type", "application/json")
+                    .send(b)
+                    .map_err(|e| e.to_string())?
+            }
+            ("GET", None) => {
+                let mut req = self.agent.get(&url);
+                if let Some(t) = token {
+                    req = req.header("Authorization", &format!("Bearer {t}"));
+                }
+                req.call().map_err(|e| e.to_string())?
+            }
+            ("POST", None) => return Err("POST request requires a JSON body".into()),
+            ("GET", Some(_)) => return Err("GET request cannot contain a body".into()),
+            _ => return Err("Unsupported HTTP method".into()),
+        };
         let status=response.status().as_u16(); let data=response.body_mut().read_to_vec().map_err(|e|e.to_string())?;
         decode_json(status,&data)
     }
