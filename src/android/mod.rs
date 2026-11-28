@@ -385,6 +385,23 @@ pub fn run_player(app: AndroidApp) {
     if let Err(e) = assets::unpack(&app) {
         log::error!("Player assets: {e}");
     }
+    // Roblox-style content (sky, studs, avatar, CoreScripts with the jump
+    // button and chat box) is downloaded in the background on first launch,
+    // exactly as the Studio entry does. Restart the app once it finishes.
+    if jni::network_available().unwrap_or(true) {
+        rustudio_core::studio_content::spawn_background_install_if_missing();
+    } else {
+        log::warn!("no network yet: content download waits for one");
+        let _ = std::thread::Builder::new().name("studio-content-wait".into()).spawn(|| {
+            for _ in 0..180 {
+                std::thread::sleep(std::time::Duration::from_secs(10));
+                if jni::network_available().unwrap_or(true) {
+                    rustudio_core::studio_content::spawn_background_install_if_missing();
+                    return;
+                }
+            }
+        });
+    }
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         viewport: egui::ViewportBuilder::default()
