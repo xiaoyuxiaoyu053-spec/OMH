@@ -566,11 +566,11 @@ pub fn android_app(cc: &eframe::CreationContext<'_>) -> impl eframe::App {
         finished: false,
         held: 0.0,
     };
-    let mut style = cc.egui_ctx.style().as_ref().clone();
+    let mut style = cc.egui_ctx.global_style().as_ref().clone();
     style.spacing.interact_size = egui::vec2(48.0, 42.0);
     style.spacing.button_padding = egui::vec2(10.0, 8.0);
     style.spacing.item_spacing = egui::vec2(8.0, 8.0);
-    cc.egui_ctx.set_style(style);
+    cc.egui_ctx.set_global_style(style);
     PlayerApp::new(
         &cc.egui_ctx,
         cc.wgpu_render_state.clone(),
